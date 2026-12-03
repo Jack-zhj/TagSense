@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地址信息识别与脱敏工具</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --border:#e2e8f0; --text:#1e293b; --muted:#64748b;
+  --primary:#2563eb; --primary-hover:#1d4ed8; --primary-light:#eff6ff;
+  --success:#16a34a; --success-light:#f0fdf4;
+  --danger:#dc2626; --danger-light:#fef2f2;
+  --warn:#d97706; --warn-light:#fffbeb;
+  --radius:12px; --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+.app{max-width:1200px;margin:0 auto;padding:24px}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.header h1{font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.header h1 .icon{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;background:var(--primary);color:#fff;border-radius:9px;font-size:17px}
+.save-status{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;background:var(--success-light);color:var(--success);border:1px solid #bbf7d0}
+.save-status.dirty{background:var(--warn-light);color:var(--warn);border-color:#fde68a}
+.save-status .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:5px;margin-bottom:20px;box-shadow:var(--shadow);width:fit-content;flex-wrap:wrap}
+.tab{padding:9px 20px;border:0;background:transparent;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:var(--muted);transition:.15s}
+.tab:hover{background:var(--bg);color:var(--text)}
+.tab.active{background:var(--primary);color:#fff}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden}
+.card-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px}
+.card-head h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.card-head h2 .badge{font-size:11px;font-weight:600;background:var(--primary-light);color:var(--primary);padding:2px 8px;border-radius:10px}
+.card-body{padding:20px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover{background:var(--bg);border-color:#cbd5e1}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:var(--primary-hover)}
+.btn.danger{color:var(--danger);border-color:#fecaca}
+.btn.danger:hover{background:var(--danger-light)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.mini-link{background:none;border:0;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer;padding:4px 6px}
+.mini-link:hover{text-decoration:underline}
+
+select,input[type=text],input[type=number],textarea{font-family:inherit;font-size:13px;border:1px solid var(--border);border-radius:7px;padding:8px 10px;background:#fff;color:var(--text);outline:none;transition:.15s;width:100%}
+select:focus,input[type=text]:focus,input[type=number]:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+input.mono,textarea.mono,pre{font-family:var(--mono)}
+label.field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+
+.rule-list{display:flex;flex-direction:column;gap:12px}
+.rule{border:1px solid var(--border);border-radius:10px;padding:14px;background:#fcfdff;transition:.15s}
+.rule:hover{border-color:#cbd5e1}
+.rule.invalid{border-color:#fca5a5;background:var(--danger-light)}
+.rule-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.rule-top .chk{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.rule-top input[type=checkbox]{width:15px;height:15px;accent-color:var(--primary);cursor:pointer}
+.rule-top .name{flex:1;min-width:140px}
+.rule-top .flags{width:76px}
+.rule-row{display:grid;grid-template-columns:82px 1fr;gap:10px;align-items:start;margin-top:8px}
+.rule-row .lbl{font-size:12px;color:var(--muted);font-weight:600;padding-top:9px}
+.rule-row .val{font-family:var(--mono);font-size:13px}
+.rule-row select.val{font-family:inherit}
+.rule-status{font-size:12px;font-weight:600;white-space:nowrap;padding:4px 8px;border-radius:6px}
+.rule-status.ok{color:var(--success);background:var(--success-light)}
+.rule-status.err{color:var(--danger);background:var(--danger-light)}
+.rule-actions{display:flex;gap:4px;margin-left:auto;align-items:center}
+.rule-advanced{display:none;margin-top:10px;padding-top:12px;border-top:1px dashed var(--border)}
+.rule-advanced.open{display:block}
+.group-fields{display:none}
+.group-fields.open{display:block}
+
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.toolbar .spacer{flex:1}
+.hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7}
+.hint code{font-family:var(--mono);background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--primary)}
+
+.save-bar{position:sticky;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 -2px 12px rgba(0,0,0,.05);z-index:5;flex-wrap:wrap}
+.save-bar .msg{font-size:12px;color:var(--muted);flex:1}
+
+.dropzone{border:2px dashed #cbd5e1;border-radius:12px;padding:36px 20px;text-align:center;cursor:pointer;transition:.2s;background:#fcfdff}
+.dropzone:hover,.dropzone.drag{border-color:var(--primary);background:var(--primary-light)}
+.dropzone .dz-icon{font-size:34px;margin-bottom:8px}
+.dropzone h3{font-size:15px;margin-bottom:4px}
+.dropzone p{font-size:12px;color:var(--muted)}
+.file-info{display:flex;align-items:center;gap:12px;background:var(--primary-light);border:1px solid #bfdbfe;border-radius:9px;padding:12px 14px;margin-bottom:14px;flex-wrap:wrap}
+.file-info .fi-icon{font-size:22px}
+.file-info .fi-meta{flex:1;min-width:160px}
+.file-info .fi-name{font-weight:700;font-size:13px;word-break:break-all}
+.file-info .fi-size{font-size:12px;color:var(--muted)}
+
+.result-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:#fff;border:1px solid var(--border);border-radius:9px;padding:10px 16px;min-width:110px}
+.stat .n{font-size:20px;font-weight:700;color:var(--primary)}
+.stat .l{font-size:11px;color:var(--muted);margin-top:2px}
+.table-wrap{overflow:auto;max-height:460px;border:1px solid var(--border);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+th{background:var(--bg);font-size:12px;font-weight:700;color:var(--muted);position:sticky;top:0;z-index:1}
+tr:hover td{background:#f8fafc}
+td.mono{font-family:var(--mono);font-size:12px}
+.tag{display:inline-block;padding:2px 7px;border-radius:5px;background:var(--primary-light);color:var(--primary);font-size:11px;font-weight:600}
+.flag-pill{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:600;margin-left:5px}
+.flag-pill.skip{background:var(--danger-light);color:var(--danger)}
+.flag-pill.hit{background:var(--success-light);color:var(--success)}
+
+.empty{text-align:center;padding:40px 20px;color:var(--muted);font-size:13px}
+.empty .e-icon{font-size:36px;margin-bottom:8px;opacity:.5}
+textarea.test-input{min-height:150px;resize:vertical;font-size:13px;line-height:1.6}
+.mask-output{background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:14px;min-height:150px;max-height:320px;overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
+.applied-rules{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.applied-rules .tag{background:var(--success-light);color:var(--success)}
+
+/* 规则验证测试 */
+.test-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.test-box{border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.test-box.full{grid-column:1/-1}
+.test-box h4{font-size:12px;background:var(--bg);padding:8px 12px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--border)}
+.test-box pre{margin:0;padding:12px;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;max-height:190px;overflow:auto;min-height:56px}
+.group-ref{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.group-chip{border:1px solid var(--border);background:#fff;border-radius:14px;padding:4px 10px;font-size:11px;cursor:pointer;user-select:none;color:var(--muted);line-height:1.5}
+.group-chip:hover{border-color:#2563eb}
+.group-chip.keep{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8;font-weight:700}
+.group-chip.mask{background:#fee2e2;border-color:#fca5a5;color:#b91c1c}
+.group-chip .g-no{font-family:var(--mono);font-weight:700}
+.group-chip .g-state{font-size:10px;font-weight:700;margin-left:4px;padding:1px 5px;border-radius:8px;background:rgba(255,255,255,.75)}
+.group-chip.keep .g-state{color:#1d4ed8}
+.group-chip.mask .g-state{color:#b91c1c}
+.group-ref-tip{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5}
+.group-table{width:100%;border-collapse:collapse;font-size:12px}
+.group-table th,.group-table td{border-bottom:1px solid var(--border);padding:6px 10px;text-align:left;vertical-align:top}
+.group-table th{color:var(--muted);font-weight:700;background:var(--bg)}
+.group-table td.mono{font-family:var(--mono);word-break:break-all}
+.group-table .kept{color:#1d4ed8;font-weight:700}
+.group-table .masked{color:var(--muted)}
+.addr-visual{border:1px solid var(--border);border-radius:8px;background:#fff;padding:10px 12px;margin-top:8px;font-size:13px;line-height:2.4;max-height:280px;overflow:auto}
+.addr-line{padding:3px 0;border-bottom:1px dashed var(--border)}
+.addr-line:last-child{border-bottom:none}
+.line-no{display:inline-block;width:24px;color:var(--muted);font-size:11px;font-family:var(--mono)}
+.addr-seg{position:relative;border-radius:4px;padding:2px 4px;margin:0 1px;white-space:nowrap;font-family:var(--mono);font-size:12px}
+.addr-seg sup{font-size:9px;line-height:1;background:#1e293b;color:#fff;border-radius:8px;padding:1px 4px;margin-right:3px;vertical-align:super;font-family:var(--mono)}
+.addr-seg.g1{background:#dbeafe;color:#1e3a8a}
+.addr-seg.g2{background:#dcfce7;color:#166534}
+.addr-seg.g3{background:#fef3c7;color:#92400e}
+.addr-seg.g4{background:#ede9fe;color:#5b21b6}
+.addr-seg.g5{background:#ffe4e6;color:#9f1239}
+.addr-seg.g6{background:#cffafe;color:#155e75}
+.addr-seg.g7{background:#fef9c3;color:#854d0e}
+.addr-seg.g8{background:#e0e7ff;color:#3730a3}
+.addr-seg.g9{background:#f3e8ff;color:#6b21a8}
+
+/* 文件脱敏与导出 */
+.diff-table td{white-space:pre-wrap;word-break:break-all;max-width:420px;font-family:var(--mono);font-size:12px;vertical-align:top}
+.diff-old{color:var(--danger);background:#fee2e2;border-radius:3px;padding:0 2px}
+.diff-new{color:var(--success);background:#dcfce7;border-radius:3px;padding:0 2px}
+.export-bar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:14px}
+.export-bar .field{min-width:200px;flex:1}
+.full-output{width:100%;min-height:180px;max-height:300px;resize:vertical;font-family:var(--mono);font-size:12px;line-height:1.6;padding:12px;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--text)}
+
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.split,.test-grid{grid-template-columns:1fr}.app{padding:14px}.test-box.full{grid-column:auto}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e293b;color:#fff;padding:11px 20px;border-radius:9px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{background:var(--danger)}
+.toast.ok{background:var(--success)}
+.notice{background:var(--warn-light);border:1px solid #fde68a;color:#92400e;border-radius:9px;padding:11px 14px;font-size:12px;line-height:1.7;margin-bottom:16px}
+.notice b{color:#78350f}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1><span class="icon">⌕</span>地址信息识别与脱敏工具</h1>
+    <div id="saveStatus" class="save-status"><span class="dot"></span><span id="saveStatusText">默认配置</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="config">敏感标签管理</button>
+    <button class="tab" data-tab="recognize">文件识别</button>
+    <button class="tab" data-tab="filemask">文件脱敏</button>
+    <button class="tab" data-tab="mask">规则验证测试</button>
+  </div>
+
+  <!-- ============ 规则配置 ============ -->
+  <section id="tab-config" class="tab-content active">
+    <div class="notice">
+      <b>使用说明：</b>顶部为 4 大模块：<b>敏感标签管理 / 文件识别 / 文件脱敏 / 规则验证测试</b>。敏感标签支持<b>正则、关键词、正则+关键词</b>三种匹配方式，可单独用关键词识别并脱敏「邮箱」等单词。识别规则含白名单/阈值；脱敏规则含直接替换/分组替换。点击「保存配置」后才生效，数据仅存本机。
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>敏感标签（识别） <span class="badge" id="patternCount">0 条</span></h2>
+        <div class="toolbar">
+          <select id="patternPreset" style="width:180px"><option value="">＋ 从预设添加…</option></select>
+          <button class="btn sm" id="addPatternBtn">＋ 新增规则</button>
+          <button class="btn sm" id="importBtn">⬆ 导入配置</button>
+          <button class="btn sm" id="exportCfgBtn">⬇ 导出配置</button>
+          <input type="file" id="configFile" accept=".json,application/json" style="display:none">
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="rule-list" id="patternList"></div>
+        <div class="hint">
+          标志位：<code>g</code> 全局、<code>i</code> 忽略大小写、<code>m</code> 多行。识别时自动补 <code>g</code>。<br>
+          <b>白名单</b>：每行一个词或用逗号分隔，命中则识别结果标记「白名单」且脱敏时跳过；<b>白名单正则</b>同上。<br>
+          <b>阈值</b>：命中覆盖率告警线（%），命中数 ÷ 文件行数 低于该值时，结果表会给出提示。
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>脱敏规则 <span class="badge" id="maskCount">0 条</span></h2>
+        <div class="toolbar">
+          <select id="maskPreset" style="width:210px"><option value="">＋ 从预设添加…</option></select>
+          <button class="btn sm" id="addMaskBtn">＋ 新增规则</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="rule-list" id="maskList"></div>
+        <div class="hint">
+          <b>直接替换</b>：<code>$1****$2</code> 引用捕获组，<code>[已脱敏]</code> 为固定文本。<br>
+          <b>分组替换</b>：先用「匹配规则」定位敏感片段，再用「分组正则」拆解。「显示组号」里填的组 = 原样显示，没填的组 = 按字符长度脱敏打码；分组正则不匹配时整段打码。组序号从 1 开始，多个用逗号分隔（如 <code>1,2,3</code>）。每组的具体含义与「显示 / 脱敏」状态可直接看输入框下方的彩色标签。
+        </div>
+      </div>
+    </div>
+
+    <div class="save-bar">
+      <div class="msg" id="saveMsg">修改后请点击保存，配置才会应用到识别与脱敏功能。</div>
+      <button class="btn" id="verifyBtn">🧪 验证全部标签</button>
+      <button class="btn" id="resetDraftBtn">恢复已保存配置</button>
+      <button class="btn primary" id="saveBtn">💾 保存配置</button>
+    </div>
+    <div id="verifyResult" class="hint" style="display:none"></div>
+  </section>
+
+  <!-- ============ 文件识别 ============ -->
+  <section id="tab-recognize" class="tab-content">
+    <div class="card">
+      <div class="card-head">
+        <h2>上传文件</h2>
+        <div class="toolbar">
+          <span class="hint" style="margin:0">支持 txt / csv / log / json / xml 等文本文件</span>
+          <button class="btn sm primary" id="oneClickBtn" disabled>🚀 一键识别并脱敏</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="dropzone" class="dropzone">
+          <div class="dz-icon">📁</div>
+          <h3>点击选择文件，或拖拽文件到这里</h3>
+          <p>文件仅在浏览器本地读取，不会上传到任何服务器</p>
+        </div>
+        <input type="file" id="fileInput" style="display:none">
+        <div id="fileInfo" class="file-info" style="display:none">
+          <div class="fi-icon">📄</div>
+          <div class="fi-meta">
+            <div class="fi-name" id="fiName"></div>
+            <div class="fi-size" id="fiSize"></div>
+          </div>
+          <select id="encoding" style="width:130px">
+            <option value="AUTO">自动识别</option>
+            <option value="UTF-8">UTF-8</option>
+            <option value="GBK">GBK</option>
+            <option value="gb18030">GB18030</option>
+          </select>
+          <button class="btn sm" id="reloadBtn">重新读取</button>
+          <button class="btn sm danger" id="clearFileBtn">移除</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>识别结果</h2>
+        <div class="toolbar">
+          <select id="filterPattern" style="width:180px"><option value="">全部规则</option></select>
+          <input type="text" id="searchResult" placeholder="搜索匹配内容…" style="width:180px">
+          <button class="btn sm" id="exportBtn" disabled>⬇ 导出 CSV</button>
+          <button class="btn sm primary" id="recognizeBtn" disabled>🔍 开始识别</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="recognizeEmpty" class="empty"><div class="e-icon">🔎</div>请先上传文件，然后点击「开始识别」</div>
+        <div id="recognizeResult" style="display:none">
+          <div class="result-summary" id="resultSummary"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th style="width:64px">行号</th><th style="width:64px">列号</th><th style="width:170px">规则 / 阈值</th><th>匹配内容</th><th>捕获组</th><th style="width:110px">白名单</th></tr></thead>
+              <tbody id="resultBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============ 文件脱敏 ============ -->
+  <section id="tab-filemask" class="tab-content">
+    <div class="card" id="fileMaskCard">
+      <div class="card-head">
+        <h2>文件脱敏与导出 <span class="badge">整文件处理</span></h2>
+        <div class="toolbar">
+          <button class="btn sm" id="exportChangesBtn" disabled>⬇ 导出变更明细</button>
+          <button class="btn sm primary" id="maskFileBtn" disabled>🛡 生成脱敏文件</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="fileMaskEmpty" class="empty"><div class="e-icon">🛡</div>上传文件后点击「生成脱敏文件」，即可按已保存的脱敏策略处理整个文件并导出</div>
+        <div id="fileMaskResult" style="display:none">
+          <div class="result-summary" id="maskSummary"></div>
+          <div class="applied-rules" id="maskAppliedRules"></div>
+          <h3 style="font-size:13px;margin:18px 0 10px">变更明细（仅列出发生修改的行）</h3>
+          <div class="table-wrap">
+            <table class="diff-table">
+              <thead><tr><th style="width:70px">行号</th><th>原文</th><th>脱敏后</th></tr></thead>
+              <tbody id="diffBody"></tbody>
+            </table>
+          </div>
+          <h3 style="font-size:13px;margin:18px 0 10px">完整脱敏文本</h3>
+          <textarea id="fullMaskedText" class="full-output" readonly></textarea>
+          <div class="export-bar">
+            <label class="field">导出文件名
+              <input type="text" id="exportFileName" placeholder="留空自动生成">
+            </label>
+            <label class="field" style="max-width:220px">导出编码
+              <select id="exportEncoding">
+                <option value="utf8bom">UTF-8（带 BOM，兼容记事本/Excel）</option>
+                <option value="utf8">UTF-8（无 BOM）</option>
+                <option value="gb18030">GB18030（exe 版支持）</option>
+              </select>
+            </label>
+            <button class="btn primary" id="downloadMaskedBtn">⬇ 导出脱敏文件</button>
+            <button class="btn" id="copyMaskedBtn">📋 复制全文</button>
+          </div>
+          <div class="hint">白名单命中的内容不会被替换。导出保留原始换行与格式；原文件为 GBK 时读取阶段已转 UTF-8，如需其他编码可在记事本另存。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 规则验证测试 ============ -->
+  <section id="tab-mask" class="tab-content">
+    <div class="card">
+      <div class="card-head">
+        <h2>规则验证测试 <span class="badge">对应「查看脱敏规则」</span></h2>
+        <div class="toolbar">
+          <select id="testRuleSelect" style="width:230px"><option value="">选择脱敏规则…</option></select>
+          <button class="btn sm" id="addrSampleBtn">填入地址样例</button>
+          <button class="btn sm primary" id="testRuleBtn">▶ 测试此规则</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <label class="field" style="margin-bottom:10px">测试内容（选择规则后会自动带入该规则配置的测试内容）</label>
+        <textarea id="testRuleText" class="test-input" placeholder="粘贴一条待测试的原文，例如：青海省西宁市城东区互助路马家大院 联系人：王亦红 1716069569"></textarea>
+        <div class="test-grid">
+          <div class="test-box"><h4>匹配类型 / 匹配规则</h4><pre id="testMatchRegex">—</pre></div>
+          <div class="test-box"><h4>匹配结果</h4><pre id="testMatches">—</pre></div>
+          <div class="test-box"><h4>分组正则 / 分组结果</h4><pre id="testGroups">—</pre><div id="groupTable"></div></div>
+          <div class="test-box"><h4>白名单命中</h4><pre id="testWhitelist">—</pre></div>
+          <div class="test-box full"><h4>替换结果</h4><pre id="testFinal">—</pre></div>
+          <div class="test-box full"><h4>样例地址分组编号标注</h4><div id="addrVisual" class="addr-visual">—</div></div>
+        </div>
+        <div class="hint">「分组结果」以数组形式展示捕获组，与截图中的 <code>[null,"…",…]</code> 对照；下方表格逐组列出组号、代表含义、实际捕获内容与处理状态。若显示 <code>null</code> 且提示「分组正则未命中」，说明分组正则与匹配片段不匹配，保留组序号会失效并整段打码，可直接在规则配置页点击组号标签调整，或改用九段预设。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>全部规则脱敏测试</h2>
+        <div class="toolbar">
+          <button class="btn sm" id="sampleBtn">填入示例文本</button>
+          <button class="btn sm primary" id="maskTestBtn">🛡 应用全部规则</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="split">
+          <div>
+            <label class="field" style="margin-bottom:8px">原始文本</label>
+            <textarea id="maskInput" class="test-input" placeholder="粘贴需要脱敏的文本，例如：访问 192.168.1.100 或联系 13800138000…"></textarea>
+          </div>
+          <div>
+            <label class="field" style="margin-bottom:8px">脱敏结果</label>
+            <div id="maskOutput" class="mask-output">结果将显示在这里…</div>
+            <div class="applied-rules" id="appliedRules"></div>
+          </div>
+        </div>
+        <div class="hint">使用「规则配置」中已保存并启用的脱敏规则，按列表顺序依次应用，白名单内容自动跳过。</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+const STORAGE_KEY = "regex_address_mask_tool_v1";
+let idCounter = 1;
+const newId = p => p + (idCounter++);
+const openAdvanced = new Set();
+
+const ADDRESS_RE = '[\\u4e00-\\u9fa5]{2,4}?(?:省|自治区)[\\u4e00-\\u9fa5]{2,6}?(?:市|地区)[\\u4e00-\\u9fa5]{2,6}?(?:区|县|市)(?:[\\u4e00-\\u9fa5]{2,8}?(?:街道|路|街|镇))?(?:\\d{1,6}号)?';
+const GROUP_RE = '^(?:([\\u4e00-\\u9fa5]{2,4}?(?:省|自治区)))?(?:([\\u4e00-\\u9fa5]{2,6}?(?:市|地区)))?(?:([\\u4e00-\\u9fa5]{2,6}?(?:区|县)))?(?:([\\u4e00-\\u9fa5]{2,8}?(?:街道|路|街|镇)))?(?:(\\d{1,6}号))?([\\u4e00-\\u9fa5]{0,20})?$';
+const FULL_ADDR_RE = '[\\u4e00-\\u9fa5]{2,4}(?:省|自治区)[\\u4e00-\\u9fa5]{2,6}(?:市|地区)[\\u4e00-\\u9fa5]{2,6}(?:区|县|市)[\\u4e00-\\u9fa5]{2,8}?(?:街道|路|街|镇)?[\\u4e00-\\u9fa5A-Za-z0-9]{2,12}(?:小区|花园|家园|苑|府|公寓|城|庭|村|社区|庄|里|坊)(?:[A-Za-z0-9]{1,4}(?:号楼|楼|栋|幢|座|组))?(?:\\d{1,2}单元)?(?:\\d{1,3}层)?(?:\\d{1,6}(?:[-－—]\\d{1,6})?(?:室|号))?';
+const FULL_ADDR_GROUP_RE = '^([\\u4e00-\\u9fa5]{2,4}(?:省|自治区))?([\\u4e00-\\u9fa5]{2,6}(?:市|地区))?([\\u4e00-\\u9fa5]{2,6}(?:区|县))?([\\u4e00-\\u9fa5]{2,8}?(?:街道|路|街|镇))?([\\u4e00-\\u9fa5A-Za-z0-9]{2,12}(?:小区|花园|家园|苑|府|公寓|城|庭|村|社区|庄|里|坊))?([A-Za-z0-9]{1,4}(?:号楼|楼|栋|幢|座|组))?(\\d{1,2}单元)?(\\d{1,3}层)?(\\d{1,6}(?:[-－—]\\d{1,6})?(?:室|号))?$';
+const DOOR_RE = '(\\d{1,3}层)(\\d{1,6}(?:[-－—]\\d{1,6})?)(室|号)';
+const DOOR_GROUP_RE = '^(\\d{1,3}层)(\\d{1,6}(?:[-－—]\\d{1,6})?)(室|号)$';
+const FLOOR4_RE = '([A-Za-z0-9]{1,4}(?:号楼|楼|栋|幢|座|组))(\\d{1,2}单元)(\\d{1,3}层)(\\d{1,6}(?:[-－—]\\d{1,6})?(?:室|号))';
+const FLOOR4_GROUP_RE = '^([A-Za-z0-9]{1,4}(?:号楼|楼|栋|幢|座|组))(\\d{1,2}单元)(\\d{1,3}层)(\\d{1,6}(?:[-－—]\\d{1,6})?(?:室|号))$';
+const FLOOR4_LABELS = ["楼/栋/幢","单元","楼层","门牌"];
+const ADDR_GROUPS = ["省","市","区","路/街道","小区","楼/栋/组","单元","楼层","门牌"];
+const ADDR_SAMPLE = '青海省西宁市城东区互助路天润城小区12号楼3单元8层802室\n广东省深圳市南山区科技园街道海岸城花园5栋2单元15层1501室\n浙江省杭州市西湖区文三路新湖家园8幢1单元22层2206室';
+
+const PATTERN_PRESETS = [
+  {name:"IPv4 地址",      regex:"\\b(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\b", flags:"g"},
+  {name:"IPv6 地址",      regex:"\\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\\b", flags:"g"},
+  {name:"URL 地址",       regex:"https?://[^\\s<>\"'）)]+", flags:"gi"},
+  {name:"MAC 地址",       regex:"\\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\\b", flags:"gi"},
+  {name:"电子邮箱",       regex:"[\\w.+-]+@[\\w-]+\\.[\\w.-]+", flags:"gi"},
+  {name:"手机号码",       regex:"\\b1[3-9]\\d{9}\\b", flags:"g"},
+  {name:"身份证号",       regex:"\\b\\d{17}[\\dXx]\\b", flags:"g"},
+  {name:"中文详细地址",   regex:"[\\u4e00-\\u9fa5]{2,}(?:省|市|区|县|镇|街道|乡)[\\u4e00-\\u9fa5\\d]{0,30}?(?:号|栋|室|层|单元)", flags:"g"},
+  {name:"地址（原系统规则）", regex:ADDRESS_RE, flags:"g", threshold:0, note:"按原系统「地址」标签规则迁移"},
+  {name:"完整地址（识别到门牌号）", regex:FULL_ADDR_RE, flags:"g", threshold:0, note:"省/市/区/路/小区/楼(栋/组)/单元/楼层/门牌，支持 12-11101室"},
+  {name:"关键词（邮箱）", matchType:"keyword", keywords:"邮箱", regex:"", flags:"g", threshold:0, note:"按字面词识别，不依赖正则"},
+  {name:"关键词（手机号/身份证）", matchType:"keyword", keywords:"手机号,身份证", regex:"", flags:"g", threshold:0, note:"多关键词用逗号或换行分隔"}
+];
+
+const MASK_PRESETS = [
+  {name:"IPv4 脱敏",     regex:"(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\\.\\d{1,3}", flags:"g", mode:"simple", replacement:"$1.***"},
+  {name:"手机号脱敏",    regex:"(1[3-9]\\d)\\d{4}(\\d{4})", flags:"g", mode:"simple", replacement:"$1****$2"},
+  {name:"身份证脱敏",    regex:"(\\d{6})\\d{8}(\\d{4})", flags:"g", mode:"simple", replacement:"$1********$2"},
+  {name:"邮箱脱敏",      regex:"([\\w.+-]+)@([\\w-]+\\.[\\w.-]+)", flags:"gi", mode:"simple", replacement:"$1@***.***"},
+  {name:"URL 参数脱敏",  regex:"([?&](?:token|key|secret|pwd)=)[^&\\s]+", flags:"gi", mode:"simple", replacement:"$1[已隐藏]"},
+  {name:"地址脱敏（原系统规则·修正）", regex:ADDRESS_RE, flags:"g", mode:"group", groupRegex:GROUP_RE, groupFlags:"", keepGroups:"1,2,3", maskChar:"*",
+   sample:"青海省西宁市城东区互助路马家大院 青海省西宁市城东区金汇路29号 联系人：王亦红 1716069569", groupLabels:["省","市","区","路/街/镇","门牌号","其余"], note:"基础数据 · 参照原系统「住址」规则"},
+  {name:"替换分组4（楼栋后全部脱敏）", regex:FLOOR4_RE, flags:"g", mode:"group", groupRegex:FLOOR4_GROUP_RE, groupFlags:"", keepGroups:"1", maskChar:"*",
+   sample:ADDR_SAMPLE, groupLabels:FLOOR4_LABELS, note:"四组拆分：楼/栋/幢 / 单元 / 楼层 / 门牌；只显示组 1（楼栋），组 2-4 即楼栋之后全部内容按长度打码"},
+  {name:"完整地址（保留到楼栋·单元起脱敏）", regex:FULL_ADDR_RE, flags:"g", mode:"group", groupRegex:FULL_ADDR_GROUP_RE, groupFlags:"", keepGroups:"1,2,3,4,5,6", maskChar:"*",
+   sample:ADDR_SAMPLE, groupLabels:ADDR_GROUPS, note:"保留省/市/区/路/小区/楼栋，把单元+楼层+门牌整段打码（对应截图红框效果）"},
+  {name:"完整地址（识别到门牌·脱敏到楼栋）", regex:FULL_ADDR_RE, flags:"g", mode:"group", groupRegex:FULL_ADDR_GROUP_RE, groupFlags:"", keepGroups:"1,2,3,4,5", maskChar:"*",
+   sample:ADDR_SAMPLE, groupLabels:ADDR_GROUPS, note:"识别到门牌号；保留省/市/区/路/小区，从楼/栋/组起全部打码"},
+  {name:"完整地址（小区/楼栋/单元/楼层/门牌）", regex:FULL_ADDR_RE, flags:"g", mode:"group", groupRegex:FULL_ADDR_GROUP_RE, groupFlags:"", keepGroups:"1,2,3", maskChar:"*",
+   sample:ADDR_SAMPLE, groupLabels:ADDR_GROUPS, note:"九段拆解：省/市/区/路/小区/楼(栋/组)/单元/楼层/门牌；保留组填 1,2,3 即保留省市区"},
+  {name:"关键词脱敏（邮箱）", matchType:"keyword", keywords:"邮箱", regex:"", flags:"g", mode:"simple", replacement:"[已脱敏]", maskChar:"*",
+   sample:"客户联系：13800138000，邮箱：zhangsan@example.com", note:"按字面词「邮箱」匹配并替换为固定文本，可单独测试"},
+  {name:"关键词脱敏（自定义）", matchType:"keyword", keywords:"", regex:"", flags:"g", mode:"simple", replacement:"", maskChar:"*",
+   sample:"", note:"填写关键词后即可按词匹配；固定替换填写普通文本，留空则按字符打码"}
+];
+
+const DEFAULT_PATTERNS = [
+  {id:newId("p"),name:"IPv4 地址",regex:PATTERN_PRESETS[0].regex,flags:"g",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:""},
+  {id:newId("p"),name:"URL 地址", regex:PATTERN_PRESETS[2].regex,flags:"gi",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:""},
+  {id:newId("p"),name:"手机号码", regex:PATTERN_PRESETS[5].regex,flags:"g",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:""},
+  {id:newId("p"),name:"电子邮箱", regex:PATTERN_PRESETS[4].regex,flags:"gi",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:""},
+  {id:newId("p"),name:"关键词·邮箱", matchType:"keyword", keywords:"邮箱", regex:"",flags:"g",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:"按字面词识别"}
+];
+const DEFAULT_MASKS = [
+  {id:newId("m"),name:"IPv4 脱敏", regex:MASK_PRESETS[0].regex,flags:"g",mode:"simple",replacement:"$1.***",enabled:true,whitelist:"",sample:"",note:""},
+  {id:newId("m"),name:"手机号脱敏",regex:MASK_PRESETS[1].regex,flags:"g",mode:"simple",replacement:"$1****$2",enabled:true,whitelist:"",sample:"",note:""},
+  {id:newId("m"),name:"邮箱脱敏",  regex:MASK_PRESETS[3].regex,flags:"gi",mode:"simple",replacement:"$1@***.***",enabled:true,whitelist:"",sample:"",note:""},
+  {id:newId("m"),name:"关键词·邮箱", matchType:"keyword", keywords:"邮箱", regex:"",flags:"g",mode:"simple",replacement:"[已脱敏]",enabled:true,whitelist:"",sample:"联系邮箱：zhangsan@example.com",note:"按字面词脱敏"}
+];
+
+let active = {patterns:clone(DEFAULT_PATTERNS), masks:clone(DEFAULT_MASKS), savedAt:null};
+let draft  = clone(active);
+let currentFile = null;
+let recognizeRows = [];
+let maskedResult = null;
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function $(sel){return document.querySelector(sel);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function toast(msg,type){
+  const t=$("#toast"); t.textContent=msg; t.className="toast show"+(type?" "+type:"");
+  clearTimeout(t._timer); t._timer=setTimeout(()=>t.className="toast",2200);
+}
+function friendlyRegexError(e){
+  const detail=String(e&&e.message||"").replace(/^Invalid regular expression:\s*/,"").replace(/^\/[\s\S]*?\/[a-z]*:\s*/i,"");
+  if(/Unterminated group|Invalid group|Unexpected \)|Unmatched/i.test(detail)) return {short:"括号不匹配（多出右括号或缺左括号）",detail};
+  if(/Unterminated character class/i.test(detail)) return {short:"字符类 [ 未闭合",detail};
+  if(/Invalid escape/i.test(detail)) return {short:"反斜杠转义无效（检查 \\d / \\u）",detail};
+  if(/Nothing to repeat/i.test(detail)) return {short:"量词前缺少可重复内容",detail};
+  if(/Invalid flags/i.test(detail)) return {short:"标志位无效",detail};
+  if(/Range out of order/i.test(detail)) return {short:"字符范围顺序错误",detail};
+  return {short:detail.slice(0,70),detail};
+}
+function validateRegex(regex,flags){
+  if(!regex||!regex.trim()) return {valid:false,error:"正则不能为空",detail:""};
+  try{ new RegExp(regex,flags||""); return {valid:true,error:"",detail:""}; }
+  catch(e){ const f=friendlyRegexError(e); return {valid:false,error:f.short,detail:f.detail}; }
+}
+const FULL2HALF={"＼":"\\","（":"(","）":")","［":"[","］":"]","｛":"{","｝":"}","｜":"|","，":",","＋":"+","＊":"*","？":"?","．":".","：":":","；":";","／":"/"};
+function sanitizeRegex(raw){
+  let s=String(raw==null?"":raw).replace(/^[\s\uFEFF\u200B]+|[\s\uFEFF\u200B]+$/g,"");
+  s=s.replace(/[＼（）［］｛｝｜，＋＊？．：；／]/g,ch=>FULL2HALF[ch]||ch);
+  let flags="";
+  const wrapped=s.match(/^\/([\s\S]*)\/([dgimsuy]*)$/);
+  if(wrapped){ s=wrapped[1]; flags=wrapped[2]; }
+  if(/\\\\(?:u[0-9a-fA-F]{4}|[dDwWsSbBfnrtv0-9.]|\[|\])/.test(s)) s=s.replace(/\\\\/g,"\\");
+  if(/\\u4e00/.test(s)){
+    s=s.replace(/([^\\])d\+号\)\?/g,"$1(\\d+号)?");
+    s=s.replace(/([^\\])d\+号/g,"$1\\d+号");
+  }
+  return {regex:s,flags};
+}
+
+/* ---------------- 持久化 ---------------- */
+function normalize(listKey,target){
+  ((target||draft)[listKey]||[]).forEach(r=>{
+    if(listKey==="patterns"){
+      if(!r.matchType) r.matchType="regex";
+      if(r.keywords==null) r.keywords="";
+      if(r.whitelist==null) r.whitelist="";
+      if(r.whitelistRegex==null) r.whitelistRegex="";
+      if(r.threshold==null) r.threshold=0;
+      if(r.note==null) r.note="";
+    }else{
+      if(!r.matchType) r.matchType="regex";
+      if(r.keywords==null) r.keywords="";
+      if(!r.mode) r.mode="simple";
+      if(r.replacement==null) r.replacement="";
+      if(r.groupRegex==null) r.groupRegex="";
+      if(r.groupFlags==null) r.groupFlags="";
+      if(r.keepGroups==null) r.keepGroups="";
+      if(!r.maskChar) r.maskChar="*";
+      if(r.whitelist==null) r.whitelist="";
+      if(r.sample==null) r.sample="";
+      if(r.note==null) r.note="";
+      if(!Array.isArray(r.groupLabels)) r.groupLabels=[];
+      // 旧「门牌号脱敏」三段规则自动升级为 4 组：楼栋显示，单元/楼层/门牌全打码
+      const unescapeSrc = s => String(s||"").replace(/\\\\/g,"\\");
+      const oldLabels=(Array.isArray(r.groupLabels)?r.groupLabels:[]).join(",");
+      if(unescapeSrc(r.regex)===unescapeSrc(DOOR_RE) || unescapeSrc(r.groupRegex)===unescapeSrc(DOOR_GROUP_RE)
+         || (r.mode==="group" && countGroups(r.groupRegex)===3 && /楼层/.test(oldLabels) && /门牌/.test(oldLabels))){
+        r.regex=FLOOR4_RE;
+        r.groupRegex=FLOOR4_GROUP_RE;
+        r.groupLabels=FLOOR4_LABELS.slice();
+        r.keepGroups="1";
+        if(/门牌号脱敏/.test(String(r.name||""))) r.name="替换分组4（楼栋后全部脱敏）";
+        if(!r.sample) r.sample=ADDR_SAMPLE;
+      }
+    }
+  });
+}
+function ensureKeywordDefaults(){
+  [active,draft].forEach(conf=>{
+    if(!conf||conf.kwDefaultsV2) return;
+    if(!conf.patterns.some(p=>p.matchType==="keyword"&&ruleKeywords(p).includes("邮箱"))){
+      conf.patterns.push({id:newId("p"),name:"关键词·邮箱",matchType:"keyword",keywords:"邮箱",regex:"",flags:"g",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:"按字面词识别"});
+    }
+    if(!conf.masks.some(m=>m.matchType==="keyword"&&ruleKeywords(m).includes("邮箱"))){
+      conf.masks.push({id:newId("m"),name:"关键词·邮箱",matchType:"keyword",keywords:"邮箱",regex:"",flags:"g",mode:"simple",replacement:"[已脱敏]",maskChar:"*",enabled:true,whitelist:"",sample:"联系邮箱：zhangsan@example.com",note:"按字面词脱敏"});
+    }
+    conf.kwDefaultsV2=true;
+  });
+}
+function loadConfig(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(parsed&&Array.isArray(parsed.patterns)&&Array.isArray(parsed.masks)){
+        active=parsed; draft=clone(parsed);
+        normalize("patterns",active); normalize("masks",active);
+        normalize("patterns"); normalize("masks");
+      }
+    }
+  }catch(e){ console.warn("读取配置失败",e); }
+  updateSaveStatus();
+}
+function persist(){
+  active=clone(draft); active.savedAt=Date.now();
+  try{ localStorage.setItem(STORAGE_KEY,JSON.stringify(active)); }
+  catch(e){ toast("保存失败：浏览器存储不可用","err"); return false; }
+  updateSaveStatus(); return true;
+}
+function isDirty(){ return JSON.stringify(draft)!==JSON.stringify(active); }
+function updateSaveStatus(){
+  const dirty=isDirty(), box=$("#saveStatus"), txt=$("#saveStatusText"), msg=$("#saveMsg");
+  box.classList.toggle("dirty",dirty);
+  if(dirty){ txt.textContent="有未保存的修改"; msg.textContent="⚠ 当前修改尚未生效，请点击「保存配置」。"; }
+  else if(active.savedAt){ txt.textContent="已保存 "+new Date(active.savedAt).toLocaleTimeString("zh-CN",{hour12:false}); msg.textContent="✓ 所有修改已保存并生效。"; }
+  else{ txt.textContent="默认配置"; msg.textContent="当前为内置默认配置，可修改后点击保存。"; }
+}
+
+/* ---------------- 规则渲染 ---------------- */
+function patternRow(r){
+  const v=validateRule(r), op=openAdvanced.has(r.id), mt=r.matchType||"regex";
+  return `<div class="rule ${v.valid?"":"invalid"}" data-id="${r.id}">
+    <div class="rule-top">
+      <label class="chk"><input type="checkbox" data-f="enabled" ${r.enabled?"checked":""}>启用</label>
+      <input type="text" class="name" data-f="name" value="${esc(r.name)}" placeholder="标签名称">
+      <input type="text" class="flags mono" data-f="flags" value="${esc(r.flags)}" placeholder="g" title="正则标志位">
+      <span class="rule-status ${v.valid?"ok":"err"}" data-role="status">${v.valid?"✓ 有效":"✗ "+esc(v.error)}</span>
+      <div class="rule-actions">
+        <button class="mini-link" data-act="fix" title="清洗全角符号、双反斜杠与 /.../ 包裹">修复</button>
+        <button class="mini-link" data-act="adv">${op?"收起 ▲":"高级 ▾"}</button>
+        <button class="btn sm danger" data-act="del">删除</button>
+      </div>
+    </div>
+    <div class="rule-row"><div class="lbl">匹配方式</div><select class="val" data-f="matchType" style="max-width:220px">
+      <option value="regex" ${mt==="regex"?"selected":""}>正则表达式</option>
+      <option value="keyword" ${mt==="keyword"?"selected":""}>关键词识别</option>
+      <option value="both" ${mt==="both"?"selected":""}>正则 + 关键词</option>
+    </select></div>
+    <div class="rule-row"><div class="lbl">敏感内容</div><input type="text" class="val" data-f="regex" value="${esc(r.regex)}" placeholder="正则表达式（关键词模式可留空）"></div>
+    <div class="rule-row"><div class="lbl">关键词</div><textarea class="val" data-f="keywords" rows="2" placeholder="每行一个词，或用逗号分隔；如：邮箱">${esc(r.keywords)}</textarea></div>
+    <div class="rule-advanced ${op?"open":""}">
+      <div class="rule-row"><div class="lbl">白名单</div><textarea class="val" data-f="whitelist" rows="2" placeholder="每行一个词，或用逗号分隔">${esc(r.whitelist)}</textarea></div>
+      <div class="rule-row"><div class="lbl">白名单正则</div><input type="text" class="val" data-f="whitelistRegex" value="${esc(r.whitelistRegex)}" placeholder="命中则不脱敏"></div>
+      <div class="rule-row"><div class="lbl">阈值(%)</div><input type="number" class="val" data-f="threshold" min="0" max="100" value="${esc(r.threshold)}" style="max-width:120px"></div>
+      <div class="rule-row"><div class="lbl">备注</div><input type="text" class="val" data-f="note" value="${esc(r.note)}" placeholder="备注信息"></div>
+    </div>
+  </div>`;
+}
+function maskRow(r){
+  const v=validateRule(r), op=openAdvanced.has(r.id), isGroup=r.mode==="group", mt=r.matchType||"regex";
+  return `<div class="rule ${v.valid?"":"invalid"}" data-id="${r.id}">
+    <div class="rule-top">
+      <label class="chk"><input type="checkbox" data-f="enabled" ${r.enabled?"checked":""}>启用</label>
+      <input type="text" class="name" data-f="name" value="${esc(r.name)}" placeholder="规则名称">
+      <input type="text" class="flags mono" data-f="flags" value="${esc(r.flags)}" placeholder="g" title="正则标志位">
+      <span class="rule-status ${v.valid?"ok":"err"}" data-role="status">${v.valid?"✓ 有效":"✗ "+esc(v.error)}</span>
+      <div class="rule-actions">
+        <button class="mini-link" data-act="test">测试</button>
+        <button class="mini-link" data-act="fix" title="清洗全角符号、双反斜杠与 /.../ 包裹">修复</button>
+        <button class="mini-link" data-act="adv">${op?"收起 ▲":"高级 ▾"}</button>
+        <button class="btn sm danger" data-act="del">删除</button>
+      </div>
+    </div>
+    <div class="rule-row"><div class="lbl">匹配方式</div><select class="val" data-f="matchType" style="max-width:220px">
+      <option value="regex" ${mt==="regex"?"selected":""}>正则表达式</option>
+      <option value="keyword" ${mt==="keyword"?"selected":""}>关键词识别</option>
+      <option value="both" ${mt==="both"?"selected":""}>正则 + 关键词</option>
+    </select></div>
+    <div class="rule-row"><div class="lbl">匹配规则</div><input type="text" class="val" data-f="regex" value="${esc(r.regex)}" placeholder="正则表达式（关键词模式可留空）"></div>
+    <div class="rule-row"><div class="lbl">关键词</div><textarea class="val" data-f="keywords" rows="2" placeholder="每行一个词，或用逗号分隔；如：邮箱">${esc(r.keywords)}</textarea></div>
+    <div class="rule-row"><div class="lbl">替换方式</div>
+      <select class="val" data-f="mode" style="max-width:220px">
+        <option value="simple" ${!isGroup?"selected":""}>直接替换（$1****$2）</option>
+        <option value="group" ${isGroup?"selected":""}>分组替换</option>
+      </select>
+    </div>
+    <div class="${isGroup?"":"group-fields"}">
+      <div class="rule-row"><div class="lbl">替换为</div><input type="text" class="val" data-f="replacement" value="${esc(r.replacement)}" placeholder="$1****$2 或 [已脱敏]"></div>
+    </div>
+    <div class="group-fields ${isGroup?"open":""}">
+      <div class="rule-row"><div class="lbl">分组正则</div><input type="text" class="val" data-f="groupRegex" value="${esc(r.groupRegex)}" placeholder="用于拆解敏感片段的正则"></div>
+      <div class="rule-row"><div class="lbl">分组设置</div><div><input type="text" class="val" data-f="keepGroups" value="${esc(r.keepGroups)}" placeholder="填写要显示的组号，如 1,2,3,4,5,6；留空则全部脱敏"><div data-role="group-ref">${groupRefHTML(r)}</div></div></div>
+      <div class="rule-row"><div class="lbl">脱敏字符</div><input type="text" class="val" data-f="maskChar" value="${esc(r.maskChar)}" placeholder="*" style="max-width:120px"></div>
+    </div>
+    <div class="rule-advanced ${op?"open":""}">
+      <div class="rule-row"><div class="lbl">测试内容</div><textarea class="val" data-f="sample" rows="2" placeholder="该规则的示例原文">${esc(r.sample)}</textarea></div>
+      <div class="rule-row"><div class="lbl">白名单</div><textarea class="val" data-f="whitelist" rows="2" placeholder="每行一个词，或用逗号分隔">${esc(r.whitelist)}</textarea></div>
+      <div class="rule-row"><div class="lbl">备注</div><input type="text" class="val" data-f="note" value="${esc(r.note)}" placeholder="备注信息"></div>
+    </div>
+  </div>`;
+}
+function renderPatterns(){
+  $("#patternList").innerHTML=draft.patterns.map(patternRow).join("")||`<div class="empty">暂无规则，点击右上角新增或从预设添加</div>`;
+  $("#patternCount").textContent=draft.patterns.length+" 条";
+}
+function renderMasks(){
+  $("#maskList").innerHTML=draft.masks.map(maskRow).join("")||`<div class="empty">暂无规则，点击右上角新增或从预设添加</div>`;
+  $("#maskCount").textContent=draft.masks.length+" 条";
+  updateTestRuleOptions();
+}
+function bindRuleList(containerSel,listKey,renderFn){
+  const container=$(containerSel);
+  container.addEventListener("paste",e=>{
+    const field=e.target.getAttribute("data-f");
+    if(field!=="regex"&&field!=="groupRegex"&&field!=="whitelistRegex") return;
+    const txt=(e.clipboardData||window.clipboardData).getData("text")||"";
+    if(!txt) return;
+    const cleaned=sanitizeRegex(txt);
+    e.preventDefault();
+    e.target.value=cleaned.regex;
+    const row=e.target.closest(".rule");
+    const rule=draft[listKey].find(r=>r.id===row.getAttribute("data-id"));
+    if(rule){
+      rule[field]=cleaned.regex;
+      if(cleaned.flags&&field==="regex"){
+        rule.flags=cleaned.flags;
+        const fi=row.querySelector('[data-f="flags"]'); if(fi) fi.value=cleaned.flags;
+      }
+      const v=validateRule(rule), st=row.querySelector('[data-role="status"]');
+      if(st){ st.textContent=v.valid?"✓ 有效":"✗ "+v.error; st.className="rule-status "+(v.valid?"ok":"err"); row.classList.toggle("invalid",!v.valid); }
+      updateSaveStatus();
+    }
+    toast("已自动清洗粘贴内容（全角符号 / 双反斜杠 / 斜杠包裹）");
+  });
+  container.addEventListener("input",e=>{
+    const field=e.target.getAttribute("data-f"); if(!field) return;
+    const row=e.target.closest(".rule"); if(!row) return;
+    const rule=draft[listKey].find(r=>r.id===row.getAttribute("data-id")); if(!rule) return;
+    rule[field]=e.target.value;
+    if(field==="regex"||field==="flags"||field==="keywords"){
+      const v=validateRule(rule), st=row.querySelector('[data-role="status"]');
+      st.textContent=v.valid?"✓ 有效":"✗ "+v.error; st.className="rule-status "+(v.valid?"ok":"err");
+      row.classList.toggle("invalid",!v.valid);
+    }
+    if(field==="groupRegex"){
+      const box=row.querySelector('[data-role="group-ref"]');
+      if(box) box.innerHTML=groupRefHTML(rule);
+    }
+    updateSaveStatus();
+  });
+  container.addEventListener("change",e=>{
+    const row=e.target.closest(".rule"); if(!row) return;
+    const rule=draft[listKey].find(r=>r.id===row.getAttribute("data-id")); if(!rule) return;
+    const field=e.target.getAttribute("data-f");
+    if(field==="enabled"){ rule.enabled=e.target.checked; updateSaveStatus(); }
+    else if(field==="mode"){ rule.mode=e.target.value; renderFn(); updateSaveStatus(); }
+    else if(field==="matchType"){ rule.matchType=e.target.value; renderFn(); updateSaveStatus(); }
+  });
+  container.addEventListener("click",e=>{
+    const btn=e.target.closest("[data-act]"); if(!btn) return;
+    const act=btn.getAttribute("data-act"), row=btn.closest(".rule"); if(!row) return;
+    const id=row.getAttribute("data-id");
+    if(act==="toggle-group"){
+      const rule=draft[listKey].find(r=>r.id===id); if(!rule) return;
+      const g=+btn.getAttribute("data-g");
+      const keep=parseKeep(rule.keepGroups);
+      if(keep.has(g)) keep.delete(g); else keep.add(g);
+      rule.keepGroups=[...keep].sort((a,b)=>a-b).join(",");
+      const inp=row.querySelector('[data-f="keepGroups"]'); if(inp) inp.value=rule.keepGroups;
+      const box=row.querySelector('[data-role="group-ref"]'); if(box) box.innerHTML=groupRefHTML(rule);
+      updateSaveStatus();
+      return;
+    }
+    if(act==="del"){
+      draft[listKey]=draft[listKey].filter(r=>r.id!==id); openAdvanced.delete(id); renderFn(); updateSaveStatus();
+    }else if(act==="adv"){
+      if(openAdvanced.has(id)) openAdvanced.delete(id); else openAdvanced.add(id);
+      renderFn();
+    }else if(act==="test"){
+      testRuleById(id,true);
+    }else if(act==="fix"){
+      const rule=draft[listKey].find(r=>r.id===id); if(!rule) return;
+      const c=sanitizeRegex(rule.regex);
+      rule.regex=c.regex; if(c.flags) rule.flags=c.flags;
+      renderFn(); updateSaveStatus();
+      const v=validateRule(rule);
+      toast(v.valid?"已清洗，规则有效":"已清洗，但仍有问题："+v.error,v.valid?"ok":"err");
+    }
+  });
+}
+
+/* ---------------- 分组参考 ---------------- */
+function countGroups(src){
+  if(!src) return 0;
+  try{
+    const m=new RegExp(src+"|").exec("");
+    return m?m.length-1:0;
+  }catch(e){
+    let n=0;
+    for(let i=0;i<src.length;i++){
+      if(src[i]==="\\"){ i++; continue; }
+      if(src[i]==="(" && !/^\(\?[:=!<]/.test(src.slice(i))) n++;
+    }
+    return n;
+  }
+}
+function inferLabels(rule){
+  if(Array.isArray(rule.groupLabels)&&rule.groupLabels.length) return rule.groupLabels;
+  const g=String(rule.groupRegex||"").trim();
+  if(g===DOOR_GROUP_RE) return ["楼层","门牌号","室/号"];
+  if(g===FLOOR4_GROUP_RE) return FLOOR4_LABELS;
+  if(g===FULL_ADDR_GROUP_RE) return ADDR_GROUPS;
+  if(g===GROUP_RE) return ["省","市","区","路/街/镇","门牌号","其余"];
+  return [];
+}
+function groupLabel(rule,i){
+  return inferLabels(rule)[i-1]||("组"+i);
+}
+function parseKeep(str){ return new Set(String(str||"").split(/[,\s，]+/).filter(Boolean).map(Number)); }
+function groupRefHTML(rule){
+  const n=countGroups(rule.groupRegex);
+  if(!n) return `<div class="group-ref-tip">未配置分组正则，无法列出组号。</div>`;
+  const keep=parseKeep(rule.keepGroups);
+  let chips="";
+  for(let i=1;i<=n;i++){
+    const shown=keep.has(i), label=groupLabel(rule,i);
+    chips+=`<span class="group-chip ${shown?"keep":"mask"}" data-act="toggle-group" data-g="${i}" title="组${i}（${esc(label)}）：当前${shown?"显示，点击改为脱敏":"脱敏，点击改为显示"}"><span class="g-no">${i}</span> ${esc(label)} <b class="g-state">${shown?"显示":"脱敏"}</b></span>`;
+  }
+  return `<div class="group-ref">${chips}</div><div class="group-ref-tip">标签上的「显示 / 脱敏」就是实际效果：显示 = 保留原文不脱敏，脱敏 = 按字符打码。点击标签可切换；输入框里填的组号 = 显示，没填的组 = 脱敏。</div>`;
+}
+
+function renderAddrGroups(text,rule){
+  const box=$("#addrVisual");
+  if(!box) return;
+  if(!rule||rule.mode!=="group"||!String(rule.groupRegex||"").trim()){
+    box.innerHTML=`<div class="group-ref-tip">该规则未启用分组替换，无分组标注。</div>`;
+    return;
+  }
+  const v=validateRule(rule);
+  if(!v.valid){ box.innerHTML=`<div class="group-ref-tip">规则无效，无法标注。</div>`; return; }
+  let re,gr;
+  try{
+    re=new RegExp(rule.regex,ensureGlobal(rule.flags));
+    gr=new RegExp(rule.groupRegex,(rule.groupFlags||"").replace(/d/g,"")+"d");
+  }catch(e){ box.innerHTML=`<div class="group-ref-tip">分组正则无效，无法标注。</div>`; return; }
+  const keep=parseKeep(rule.keepGroups);
+  const lines=String(text||"").split(/\r?\n/);
+  let out="";
+  lines.forEach((line,li)=>{
+    if(!line.trim()) return;
+    const segs=[]; let m,guard=0;
+    re.lastIndex=0;
+    while((m=re.exec(line))!==null){
+      if(guard++>200) break;
+      if(!m[0]){ re.lastIndex++; continue; }
+      gr.lastIndex=0;
+      const gm=gr.exec(m[0]);
+      if(gm&&gm.indices){
+        gm.indices.slice(1).forEach((pair,i)=>{
+          if(pair&&pair[1]>pair[0]) segs.push({s:m.index+pair[0],e:m.index+pair[1],g:i+1});
+        });
+      }
+    }
+    segs.sort((a,b)=>a.s-b.s||a.e-b.e);
+    let html="",pos=0;
+    segs.forEach(seg=>{
+      if(seg.s<pos) return;
+      html+=esc(line.slice(pos,seg.s));
+      const label=groupLabel(rule,seg.g), kept=keep.has(seg.g);
+      html+=`<span class="addr-seg g${((seg.g-1)%9)+1}" title="组${seg.g}：${esc(label)}（${kept?"显示":"脱敏"}）"><sup>${seg.g}</sup>${esc(line.slice(seg.s,seg.e))}</span>`;
+      pos=seg.e;
+    });
+    html+=esc(line.slice(pos));
+    out+=`<div class="addr-line"><span class="line-no">${li+1}</span>${html||esc(line)}</div>`;
+  });
+  box.innerHTML=out||`<div class="group-ref-tip">测试内容为空。</div>`;
+}
+
+/* ---------------- 匹配方式（正则 / 关键词 / 两者） ---------------- */
+function ruleKeywords(rule){ return String(rule&&rule.keywords||"").split(/[\n,，;；]+/).map(s=>s.trim()).filter(Boolean); }
+function validateRule(rule){
+  const t=(rule&&rule.matchType)||"regex", kws=ruleKeywords(rule);
+  if(t==="keyword") return kws.length?{valid:true,error:""}:{valid:false,error:"请填写关键词"};
+  const v=validateRegex(rule.regex,rule.flags);
+  if(t==="both"&&!kws.length) return {valid:false,error:"请填写关键词"};
+  return v;
+}
+function keywordMatches(text,words,flags){
+  const out=[], ic=String(flags||"").includes("i"), hay=ic?String(text).toLowerCase():String(text);
+  words.forEach(w=>{
+    const needle=ic?w.toLowerCase():w;
+    let from=0,idx,guard=0;
+    while((idx=hay.indexOf(needle,from))!==-1){
+      if(guard++>10000) break;
+      out.push({match:String(text).slice(idx,idx+w.length),index:idx,groups:[],args:[String(text).slice(idx,idx+w.length)]});
+      from=idx+Math.max(1,w.length);
+    }
+  });
+  return out;
+}
+function regexMatches(text,rule){
+  const out=[];
+  if(!validateRegex(rule.regex,rule.flags).valid) return out;
+  let re; try{ re=new RegExp(rule.regex,ensureGlobal(rule.flags)); }catch(e){ return out; }
+  let m,guard=0; re.lastIndex=0;
+  while((m=re.exec(text))!==null){
+    if(guard++>10000) break;
+    if(m[0]===""){ re.lastIndex++; continue; }
+    out.push({match:m[0],index:m.index,groups:m.slice(1),args:m.slice()});
+  }
+  return out;
+}
+function collectMatches(text,rule){
+  const t=rule.matchType||"regex"; let hits=[];
+  if(t!=="keyword") hits=regexMatches(text,rule);
+  if(t!=="regex") hits=hits.concat(keywordMatches(text,ruleKeywords(rule),rule.flags));
+  const seen=new Set(), uniq=[];
+  hits.forEach(h=>{ const k=h.index+"|"+h.match; if(!seen.has(k)){ seen.add(k); uniq.push(h); } });
+  return uniq.sort((a,b)=>a.index-b.index);
+}
+
+/* ---------------- 核心算法 ---------------- */
+function ensureGlobal(flags){
+  let f=flags||"";
+  if(!f.includes("g")&&!f.includes("y")) f+="g";
+  return f;
+}
+function whitelistHits(text,rule){
+  const hits=[];
+  String(rule.whitelist||"").split(/[\n,，;；]+/).map(s=>s.trim()).filter(Boolean).forEach(w=>{
+    if(text.includes(w)) hits.push(w);
+  });
+  if(rule.whitelistRegex){
+    try{
+      const re=new RegExp(rule.whitelistRegex,ensureGlobal("g")); let m,guard=0;
+      while((m=re.exec(text))!==null){
+        if(guard++>1000) break;
+        if(m[0]) hits.push(m[0]); else re.lastIndex++;
+      }
+    }catch(e){}
+  }
+  return [...new Set(hits)];
+}
+function recognize(text,rules){
+  const lines=text.split(/\r?\n/), out=[];
+  rules.filter(r=>r.enabled).forEach(rule=>{
+    if(!validateRule(rule).valid) return;
+    lines.forEach((line,li)=>{
+      collectMatches(line,rule).forEach(h=>{
+        out.push({line:li+1,col:h.index+1,rule:rule.name,match:h.match,groups:h.groups,whitelist:whitelistHits(h.match,rule)});
+      });
+    });
+  });
+  out.sort((a,b)=>a.line-b.line||a.col-b.col);
+  return out;
+}
+function expandReplacement(tpl,args){
+  return String(tpl==null?"":tpl).replace(/\$(\$|&|\d{1,2})/g,(_m,key)=>{
+    if(key==="$") return "$";
+    if(key==="&") return args[0]||"";
+    const i=parseInt(key,10);
+    return args[i]!=null?String(args[i]):"";
+  });
+}
+function groupReplace(fragment,rule){
+  const src=String(rule.groupRegex||"");
+  if(!src.trim()) return null;
+  let re,hasIndices=false;
+  const gf=rule.groupFlags||"";
+  try{ re=new RegExp(src,gf+(gf.includes("d")?"":"d")); hasIndices=true; }
+  catch(e){ try{ re=new RegExp(src,gf); }catch(e2){ return null; } }
+  const m=re.exec(fragment); if(!m) return null;
+  const keep=new Set(String(rule.keepGroups||"").split(/[,\s，]+/).filter(Boolean).map(Number));
+  const ch=(String(rule.maskChar||"*").charAt(0)||"*");
+  const spans=[];
+  if(hasIndices&&m.indices){
+    for(let i=1;i<m.length;i++){
+      if(m[i]!=null&&m[i]!==""&&!keep.has(i)&&m.indices[i]) spans.push([m.indices[i][0],m.indices[i][1]]);
+    }
+  }else{
+    let from=0;
+    for(let i=1;i<m.length;i++){
+      if(!m[i]||keep.has(i)) continue;
+      const idx=fragment.indexOf(m[i],from);
+      if(idx>=0){ spans.push([idx,idx+m[i].length]); from=idx+m[i].length; }
+    }
+  }
+  spans.sort((a,b)=>a[0]-b[0]);
+  const merged=[];
+  spans.forEach(s=>{
+    const last=merged[merged.length-1];
+    if(last&&s[0]<=last[1]) last[1]=Math.max(last[1],s[1]); else merged.push([s[0],s[1]]);
+  });
+  let out="",pos=0;
+  merged.forEach(([s,e])=>{ out+=fragment.slice(pos,s)+ch.repeat(Math.max(1,e-s)); pos=e; });
+  out+=fragment.slice(pos);
+  return {text:out,groups:m.slice(1)};
+}
+function applyMasksWithTrace(text,rules){
+  let result=text; const applied=[],skipped=[],originals=[],replacements=[]; let count=0;
+  rules.filter(r=>r.enabled).forEach(rule=>{
+    if(!validateRule(rule).valid) return;
+    try{
+      const before=result, stepOrig=[],stepRep=[];
+      const hits=collectMatches(before,rule).sort((a,b)=>b.index-a.index);
+      const occupied=[];
+      hits.forEach(h=>{
+        if(!h.match) return;
+        const end=h.index+h.match.length;
+        if(occupied.some(([s,e])=>h.index<e&&end>s)) return; // 重叠片段只处理一次
+        if(whitelistHits(h.match,rule).length){ skipped.push(h.match); return; }
+        let rep;
+        const ch=(String(rule.maskChar||"*").charAt(0)||"*");
+        if(rule.mode==="group"&&h.groups.length){
+          const g=groupReplace(h.match,rule);
+          rep=g?g.text:ch.repeat(h.match.length);
+        }else if(rule.mode==="simple"&&h.groups.length){
+          rep=expandReplacement(rule.replacement,h.args);
+        }else{
+          const tpl=String(rule.replacement||"");
+          rep=/\$\d/.test(tpl)?ch.repeat(h.match.length):(tpl||ch.repeat(h.match.length));
+        }
+        result=result.slice(0,h.index)+rep+result.slice(end);
+        occupied.push([h.index,h.index+rep.length]);
+        stepOrig.push(h.match); stepRep.push(rep);
+      });
+      if(stepOrig.length){ applied.push(rule.name); count+=stepOrig.length; originals.push(...stepOrig); replacements.push(...stepRep); }
+    }catch(e){}
+  });
+  return {result,applied,skipped,count,originals,replacements};
+}
+function applyMasks(text,rules){
+  const r=applyMasksWithTrace(text,rules);
+  return {result:r.result,applied:r.applied,count:r.count,skipped:r.skipped};
+}
+function highlightLine(line,fragments,cls){
+  const items=[...new Set(fragments)].filter(s=>s&&s.length).sort((a,b)=>b.length-a.length).slice(0,300);
+  if(!items.length||!line) return esc(line);
+  const pattern=items.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|");
+  try{
+    const re=new RegExp(pattern,"g"); let out="",last=0,m,guard=0;
+    while((m=re.exec(line))!==null){
+      if(guard++>2000) break;
+      out+=esc(line.slice(last,m.index))+`<span class="${cls}">${esc(m[0])}</span>`;
+      last=m.index+m[0].length;
+      if(m[0]==="") re.lastIndex++;
+    }
+    return out+esc(line.slice(last));
+  }catch(e){ return esc(line); }
+}
+function buildDiff(before,after){
+  const a=before.split(/\r?\n/), b=after.split(/\r?\n/), changes=[];
+  const max=Math.max(a.length,b.length);
+  for(let i=0;i<max;i++){
+    if(a[i]!==b[i]) changes.push({line:i+1,before:a[i]==null?"":a[i],after:b[i]==null?"":b[i]});
+  }
+  return changes;
+}
+
+/* ---------------- 规则验证测试 ---------------- */
+function updateTestRuleOptions(){
+  const sel=$("#testRuleSelect"), prev=sel.value;
+  sel.innerHTML=`<option value="">选择脱敏规则…</option>`+draft.masks.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("");
+  if(draft.masks.some(r=>r.id===prev)) sel.value=prev;
+}
+function testRuleById(id,autoText){
+  const rule=draft.masks.find(r=>r.id===id); if(!rule) return;
+  switchTab("mask");
+  $("#testRuleSelect").value=id;
+  if(autoText||!$("#testRuleText").value.trim()) $("#testRuleText").value=rule.sample||"";
+  runRuleTest();
+}
+function runRuleTest(){
+  const rule=draft.masks.find(r=>r.id===$("#testRuleSelect").value);
+  if(!rule){ toast("请先选择一条脱敏规则","err"); return; }
+  const text=$("#testRuleText").value;
+  if(!text.trim()){ toast("请输入测试内容","err"); return; }
+  const v=validateRule(rule), mt=rule.matchType||"regex";
+  const mtName=mt==="keyword"?"关键词识别":mt==="both"?"正则 + 关键词":"正则表达式";
+  $("#testMatchRegex").textContent=`匹配类型：${mtName}\n规则名称：${rule.name}\n替换方式：${rule.mode==="group"?"分组替换":"直接替换"}\n匹配规则：${rule.regex||"（无）"}\n关键词：${ruleKeywords(rule).join(", ")||"（无）"}\n状态：${v.valid?"✓ 有效":"✗ "+v.error}`;
+
+  const matches=[], groupsList=[];
+  if(v.valid){
+    collectMatches(text,rule).forEach(h=>{
+      matches.push({match:h.match,index:h.index,whitelist:whitelistHits(h.match,rule)});
+      if(rule.mode==="group"&&String(rule.groupRegex||"").trim()&&h.groups.length){
+        try{
+          const gr=new RegExp(rule.groupRegex,(rule.groupFlags||"").replace(/d/g,""));
+          const gm=gr.exec(h.match);
+          groupsList.push(gm?gm.slice(1):null);
+        }catch(e){ groupsList.push(null); }
+      }
+    });
+  }
+  $("#testMatches").textContent=matches.length
+    ? matches.map((x,i)=>`[${i+1}] ${x.match}${x.whitelist.length?"  ← 白名单："+x.whitelist.join("/"):""}`).join("\n")
+    : "无匹配结果";
+
+  if(rule.mode==="group"){
+    const noHit=matches.length>0&&(!groupsList.length||!groupsList[0]);
+    $("#testGroups").textContent=`分组正则：${rule.groupRegex||"（未配置）"}\n显示组号：${rule.keepGroups||"（无，全部脱敏）"}\n分组结果：${JSON.stringify(groupsList.length?groupsList[0]:null)}`+(noHit?"\n\n⚠ 分组正则未命中匹配片段，显示组号不生效，该片段将整段打码。请改用下方的「完整地址」预设或调整分组正则。":"");
+    const vals=groupsList[0]||[], n=Math.max(countGroups(rule.groupRegex),vals.length), keep=parseKeep(rule.keepGroups);
+    let html="";
+    if(n){
+      html=`<table class="group-table"><thead><tr><th>组号</th><th>代表</th><th>实际内容</th><th>显示 / 脱敏</th></tr></thead><tbody>`;
+      for(let i=1;i<=n;i++){
+        const val=vals[i-1], kept=keep.has(i);
+        html+=`<tr><td class="mono">${i}</td><td>${esc(groupLabel(rule,i))}</td><td class="mono">${val==null?"（未捕获）":esc(String(val))}</td><td class="${kept?"kept":"masked"}">${kept?"显示":"脱敏"}</td></tr>`;
+      }
+      html+="</tbody></table>";
+    }
+    $("#groupTable").innerHTML=html;
+  }else{
+    $("#testGroups").textContent="直接替换模式，无分组正则。";
+    $("#groupTable").innerHTML="";
+  }
+  $("#testWhitelist").textContent=matches.filter(x=>x.whitelist.length).length
+    ? matches.filter(x=>x.whitelist.length).map(x=>`${x.match} → ${x.whitelist.join(", ")}`).join("\n")
+    : "未命中白名单";
+
+  let final;
+  if(v.valid){
+    const r=applyMasksWithTrace(text,[Object.assign({},rule,{enabled:true})]); final=r.result;
+  }else final="规则无效，无法替换";
+  $("#testFinal").textContent=final;
+  renderAddrGroups(text,rule);
+  toast(`测试完成，匹配 ${matches.length} 处`,"ok");
+}
+
+/* ---------------- 文件读取与渲染 ---------------- */
+function readFile(file,encoding){
+  if((encoding||"AUTO")==="AUTO") return readFileAuto(file);
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=e=>resolve(String(e.target.result));
+    reader.onerror=()=>reject(reader.error);
+    try{ reader.readAsText(file,encoding); }catch(e){ reader.readAsText(file); }
+  });
+}
+function readFileAuto(file){
+  return file.arrayBuffer().then(buf=>{
+    const u8=new Uint8Array(buf);
+    if(u8.length>=3&&u8[0]===0xEF&&u8[1]===0xBB&&u8[2]===0xBF) return new TextDecoder("utf-8").decode(u8.subarray(3));
+    if(u8.length>=2&&u8[0]===0xFF&&u8[1]===0xFE) return new TextDecoder("utf-16le").decode(u8.subarray(2));
+    if(u8.length>=2&&u8[0]===0xFE&&u8[1]===0xFF) return new TextDecoder("utf-16be").decode(u8.subarray(2));
+    try{ return new TextDecoder("utf-8",{fatal:true}).decode(u8); }
+    catch(e){ return new TextDecoder("gb18030").decode(u8); }
+  });
+}
+function resetMaskView(){
+  maskedResult=null;
+  $("#fileMaskResult").style.display="none";
+  $("#fileMaskEmpty").style.display="block";
+  $("#exportChangesBtn").disabled=true;
+}
+function loadCurrentFile(){
+  if(!currentFile) return;
+  readFile(currentFile.raw,$("#encoding").value).then(text=>{
+    currentFile.text=text; resetMaskView();
+    $("#fiSize").textContent=`${formatSize(currentFile.raw.size)} · ${text.length.toLocaleString()} 字符 · ${text.split(/\r?\n/).length} 行`;
+    toast("文件读取完成","ok");
+  }).catch(e=>toast("文件读取失败："+e.message,"err"));
+}
+function formatSize(b){return b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(1)+" MB";}
+function handleFile(file){
+  if(!file) return;
+  if(file.size>10*1024*1024){ toast("文件超过 10MB，请拆分后重试","err"); return; }
+  currentFile={name:file.name,size:file.size,raw:file,text:""};
+  $("#fiName").textContent=file.name;
+  $("#fileInfo").style.display="flex";
+  $("#recognizeBtn").disabled=false; $("#maskFileBtn").disabled=false; $("#oneClickBtn").disabled=false;
+  resetMaskView(); $("#dropzone").style.display="none";
+  loadCurrentFile();
+}
+function renderResult(){
+  const kw=$("#searchResult").value.trim().toLowerCase(), filter=$("#filterPattern").value;
+  const rows=recognizeRows.filter(r=>(!filter||r.rule===filter)&&(!kw||r.match.toLowerCase().includes(kw)||r.rule.toLowerCase().includes(kw)));
+  const totalLines=currentFile?currentFile.text.split(/\r?\n/).length:1;
+  const hits={}; recognizeRows.forEach(r=>hits[r.rule]=(hits[r.rule]||0)+1);
+  $("#resultSummary").innerHTML=`
+    <div class="stat"><div class="n">${recognizeRows.length}</div><div class="l">总匹配数</div></div>
+    <div class="stat"><div class="n">${new Set(recognizeRows.map(r=>r.rule)).size}</div><div class="l">命中规则数</div></div>
+    <div class="stat"><div class="n">${recognizeRows.filter(r=>r.whitelist.length).length}</div><div class="l">白名单跳过</div></div>
+    <div class="stat"><div class="n">${rows.length}</div><div class="l">当前显示</div></div>`;
+  $("#resultBody").innerHTML=rows.map(r=>{
+    const rp=active.patterns.find(p=>p.name===r.rule), th=Number(rp&&rp.threshold)||0;
+    const rate=totalLines?hits[r.rule]/totalLines*100:0;
+    const warn=th>0&&rate<th?`<span class="flag-pill skip">⚠${rate.toFixed(1)}%&lt;${th}%</span>`:"";
+    return `<tr>
+      <td>${r.line}</td><td>${r.col}</td>
+      <td><span class="tag">${esc(r.rule)}</span>${warn}</td>
+      <td class="mono">${esc(r.match)}</td>
+      <td class="mono">${r.groups.length?esc(r.groups.join(" | ")):"—"}</td>
+      <td>${r.whitelist.length?`<span class="flag-pill skip">${esc(r.whitelist.join("/"))}</span>`:"—"}</td>
+    </tr>`;
+  }).join("")||`<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">没有符合条件的匹配结果</td></tr>`;
+  $("#exportBtn").disabled=recognizeRows.length===0;
+}
+function updateFilterOptions(){
+  const sel=$("#filterPattern"), prev=sel.value;
+  const names=[...new Set(recognizeRows.map(r=>r.rule))];
+  sel.innerHTML=`<option value="">全部规则</option>`+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  if(names.includes(prev)) sel.value=prev;
+}
+function downloadBlob(blob,name){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function nativeSave(name,text,encoding){
+  if(!(window.pywebview&&window.pywebview.api&&window.pywebview.api.save_text)) return Promise.resolve(false);
+  try{
+    return Promise.resolve(window.pywebview.api.save_text(name,text,encoding||"utf-8-sig")).then(res=>{
+      if(res&&res.ok){ toast("已保存到："+res.path,"ok"); return true; }
+      return false;
+    }).catch(()=>false);
+  }catch(e){ return Promise.resolve(false); }
+}
+function exportText(name,text,encoding){
+  const enc=encoding||"utf8bom";
+  nativeSave(name,text,enc).then(done=>{
+    if(done) return;
+    let prefix="", type="text/plain;charset=utf-8";
+    if(enc==="utf8bom") prefix="\ufeff";
+    downloadBlob(new Blob([prefix+text],{type}),name);
+    if(enc==="gb18030") toast("当前浏览器不支持 GB18030 导出，已改用 UTF-8（带 BOM）；exe 版可直接导出 GB18030");
+  });
+}
+function exportCSV(){
+  if(!recognizeRows.length) return;
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=["行号,列号,规则,匹配内容,捕获组,白名单"];
+  recognizeRows.forEach(r=>lines.push([r.line,r.col,q(r.rule),q(r.match),q(r.groups.join(" | ")),q(r.whitelist.join(" | "))].join(",")));
+  exportText("地址识别结果_"+new Date().toISOString().slice(0,10)+".csv",lines.join("\r\n"),"utf8bom");
+  toast("CSV 已导出","ok");
+}
+function maskFile(){
+  if(!currentFile||!currentFile.text){ toast("请先上传并读取文件","err"); return; }
+  if(!active.masks.some(m=>m.enabled)){ toast("没有已启用且已保存的脱敏规则","err"); return; }
+  const r=applyMasksWithTrace(currentFile.text,active.masks);
+  maskedResult={text:r.result,changes:buildDiff(currentFile.text,r.result),applied:r.applied,skipped:r.skipped,count:r.count,originals:r.originals,replacements:r.replacements};
+  renderMaskedResult(); toast(`整文件脱敏完成，替换 ${r.count} 处，白名单跳过 ${r.skipped.length} 处`,"ok");
+}
+function renderMaskedResult(){
+  const m=maskedResult;
+  $("#fileMaskEmpty").style.display="none"; $("#fileMaskResult").style.display="block";
+  const totalLines=currentFile?currentFile.text.split(/\r?\n/).length:0;
+  $("#maskSummary").innerHTML=`
+    <div class="stat"><div class="n">${m.count}</div><div class="l">替换总处数</div></div>
+    <div class="stat"><div class="n">${m.applied.length}</div><div class="l">命中规则数</div></div>
+    <div class="stat"><div class="n">${m.skipped.length}</div><div class="l">白名单跳过</div></div>
+    <div class="stat"><div class="n">${totalLines}</div><div class="l">原文件行数</div></div>
+    <div class="stat"><div class="n">${m.text.length.toLocaleString()}</div><div class="l">输出字符数</div></div>`;
+  $("#maskAppliedRules").innerHTML=m.applied.map(n=>`<span class="tag">${esc(n)}</span>`).join("")||`<span style="font-size:12px;color:var(--muted)">未命中任何脱敏规则</span>`;
+  const shown=m.changes.slice(0,200);
+  $("#diffBody").innerHTML=shown.map(c=>`<tr>
+    <td>${c.line}</td>
+    <td>${highlightLine(c.before,m.originals,"diff-old")}</td>
+    <td>${highlightLine(c.after,m.replacements,"diff-new")}</td>
+  </tr>`).join("")||`<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:22px">文件内容未发生变更</td></tr>`;
+  if(m.changes.length>200) $("#diffBody").insertAdjacentHTML("beforeend",`<tr><td colspan="3" style="text-align:center;color:var(--muted)">仅显示前 200 行，共 ${m.changes.length} 行变更（导出不受影响）</td></tr>`);
+  $("#fullMaskedText").value=m.text;
+  $("#exportFileName").value=currentFile?currentFile.name.replace(/(\.[^.]+)?$/,"_脱敏$1"):"脱敏文件.txt";
+  $("#exportChangesBtn").disabled=false;
+}
+function exportMaskedFile(){
+  if(!maskedResult){ toast("请先生成脱敏文件","err"); return; }
+  const name=$("#exportFileName").value.trim()||"脱敏文件.txt";
+  exportText(name,maskedResult.text,$("#exportEncoding").value);
+  toast("脱敏文件已导出","ok");
+}
+function exportChangesCSV(){
+  if(!maskedResult) return;
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const lines=["行号,原文,脱敏后"];
+  maskedResult.changes.forEach(c=>lines.push([c.line,q(c.before),q(c.after)].join(",")));
+  exportText("脱敏变更明细_"+new Date().toISOString().slice(0,10)+".csv",lines.join("\r\n"),"utf8bom");
+  toast("变更明细已导出","ok");
+}
+function copyMaskedText(){
+  if(!maskedResult) return;
+  try{
+    if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(maskedResult.text);
+    else { $("#fullMaskedText").select(); document.execCommand("copy"); }
+    toast("已复制脱敏全文","ok");
+  }catch(e){ toast("复制失败，请手动选择文本","err"); }
+}
+function oneClick(){
+  if(!currentFile||!currentFile.text){ toast("请先上传并读取文件","err"); return; }
+  const hasP=active.patterns.some(p=>p.enabled), hasM=active.masks.some(m=>m.enabled);
+  if(!hasP&&!hasM){ toast("没有已保存并启用的规则","err"); return; }
+  if(hasP){
+    recognizeRows=recognize(currentFile.text,active.patterns);
+    updateFilterOptions(); renderResult();
+    $("#recognizeEmpty").style.display="none"; $("#recognizeResult").style.display="block";
+  }
+  if(hasM){ maskFile(); switchTab("filemask"); }
+}
+
+function verifyAllRules(){
+  const all=[...draft.patterns,...draft.masks];
+  const bad=all.filter(r=>!validateRule(r).valid);
+  const sample='联系邮箱：zhangsan@example.com，手机号 13800138000，IP 192.168.1.100，地址 青海省西宁市城东区互助路天润城小区12号楼3单元8层802室';
+  const lines=[`共 ${all.length} 条标签规则（识别 ${draft.patterns.length} / 脱敏 ${draft.masks.length}），无效 ${bad.length} 条。`];
+  bad.forEach(r=>lines.push(`✗ ${r.name}：${validateRule(r).error}`));
+  const hit=active.patterns.filter(p=>p.enabled).map(p=>`${p.name} → ${recognize(sample,[p]).length} 处`);
+  lines.push('生效配置识别测试：'+(hit.length?hit.join('；'):'无已启用识别规则'));
+  const masked=applyMasksWithTrace(sample,active.masks.filter(m=>m.enabled));
+  lines.push('生效配置脱敏测试：替换 '+masked.count+' 处，白名单跳过 '+masked.skipped.length+' 处');
+  const box=$("#verifyResult"); box.style.display="block"; box.innerHTML=lines.map(esc).join("<br>");
+  toast(bad.length?`发现 ${bad.length} 条无效规则`:"全部规则有效",bad.length?"err":"ok");
+}
+
+/* ---------------- 配置导入导出 ---------------- */
+function exportConfig(){
+  exportText("脱敏规则配置_"+new Date().toISOString().slice(0,10)+".json",
+    JSON.stringify({patterns:draft.patterns,masks:draft.masks},null,2),"utf8");
+  toast("配置已导出","ok");
+}
+function importConfig(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=JSON.parse(String(e.target.result));
+      if(!data||!Array.isArray(data.patterns)||!Array.isArray(data.masks)) throw new Error("格式不正确");
+      draft={patterns:data.patterns,masks:data.masks,savedAt:active.savedAt};
+      idCounter=1;
+      draft.patterns.forEach(r=>r.id=newId("p"));
+      draft.masks.forEach(r=>r.id=newId("m"));
+      normalize("patterns"); normalize("masks"); openAdvanced.clear();
+      renderPatterns(); renderMasks(); updateSaveStatus();
+      toast("配置已导入，请检查后点击保存","ok");
+    }catch(err){ toast("导入失败："+err.message,"err"); }
+  };
+  reader.readAsText(file,"UTF-8");
+}
+
+/* ---------------- 事件绑定 ---------------- */
+function switchTab(name){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===name));
+  document.querySelectorAll(".tab-content").forEach(s=>s.classList.toggle("active",s.id==="tab-"+name));
+}
+function init(){
+  initPresets(); loadConfig(); ensureKeywordDefaults(); renderPatterns(); renderMasks();
+  document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>switchTab(t.dataset.tab)));
+
+  $("#addPatternBtn").addEventListener("click",()=>{
+    draft.patterns.push({id:newId("p"),name:"新规则",matchType:"regex",keywords:"",regex:"",flags:"g",enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:""});
+    renderPatterns(); updateSaveStatus();
+  });
+  $("#patternPreset").addEventListener("change",e=>{
+    if(e.target.value==="") return;
+    const p=PATTERN_PRESETS[+e.target.value];
+    draft.patterns.push(Object.assign({id:newId("p"),enabled:true,whitelist:"",whitelistRegex:"",threshold:0,note:""},clone(p)));
+    e.target.value=""; renderPatterns(); updateSaveStatus();
+  });
+  $("#addMaskBtn").addEventListener("click",()=>{
+    draft.masks.push({id:newId("m"),name:"新规则",matchType:"regex",keywords:"",regex:"",flags:"g",mode:"simple",replacement:"",groupRegex:"",groupFlags:"",keepGroups:"",maskChar:"*",enabled:true,whitelist:"",sample:"",note:""});
+    renderMasks(); updateSaveStatus();
+  });
+  $("#maskPreset").addEventListener("change",e=>{
+    if(e.target.value==="") return;
+    const p=MASK_PRESETS[+e.target.value];
+    draft.masks.push(Object.assign({id:newId("m"),enabled:true,whitelist:""},clone(p)));
+    e.target.value=""; renderMasks(); updateSaveStatus();
+  });
+
+  bindRuleList("#patternList","patterns",renderPatterns);
+  bindRuleList("#maskList","masks",renderMasks);
+
+  $("#saveBtn").addEventListener("click",()=>{
+    const invalid=[...draft.patterns,...draft.masks].filter(r=>!validateRule(r).valid);
+    if(invalid.length){ toast(`有 ${invalid.length} 条标签规则无效（正则或关键词），请修正后再保存`,"err"); return; }
+    if(persist()){ resetMaskView(); toast("配置已保存并生效","ok"); }
+  });
+  $("#resetDraftBtn").addEventListener("click",()=>{
+    draft=clone(active); openAdvanced.clear(); renderPatterns(); renderMasks(); updateSaveStatus(); toast("已恢复已保存配置");
+  });
+  $("#verifyBtn").addEventListener("click",verifyAllRules);
+  $("#exportCfgBtn").addEventListener("click",exportConfig);
+  $("#importBtn").addEventListener("click",()=>$("#configFile").click());
+  $("#configFile").addEventListener("change",e=>{ importConfig(e.target.files[0]); e.target.value=""; });
+
+  // 文件识别
+  const dz=$("#dropzone"), fi=$("#fileInput");
+  dz.addEventListener("click",()=>fi.click());
+  dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("drag");});
+  dz.addEventListener("dragleave",()=>dz.classList.remove("drag"));
+  dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("drag");handleFile(e.dataTransfer.files[0]);});
+  fi.addEventListener("change",e=>handleFile(e.target.files[0]));
+  $("#reloadBtn").addEventListener("click",loadCurrentFile);
+  $("#encoding").addEventListener("change",loadCurrentFile);
+  $("#clearFileBtn").addEventListener("click",()=>{
+    currentFile=null; recognizeRows=[]; fi.value=""; resetMaskView();
+    $("#fileInfo").style.display="none"; $("#dropzone").style.display="block";
+    $("#recognizeBtn").disabled=true; $("#exportBtn").disabled=true;
+    $("#maskFileBtn").disabled=true; $("#oneClickBtn").disabled=true;
+    $("#recognizeResult").style.display="none"; $("#recognizeEmpty").style.display="block";
+  });
+  $("#recognizeBtn").addEventListener("click",()=>{
+    if(!currentFile||!currentFile.text){ toast("请先上传并读取文件","err"); return; }
+    if(!active.patterns.some(p=>p.enabled)){ toast("没有已启用且已保存的识别规则","err"); return; }
+    recognizeRows=recognize(currentFile.text,active.patterns);
+    updateFilterOptions(); renderResult();
+    $("#recognizeEmpty").style.display="none"; $("#recognizeResult").style.display="block";
+    toast(`识别完成，共 ${recognizeRows.length} 处匹配`,"ok");
+  });
+  $("#filterPattern").addEventListener("change",renderResult);
+  $("#searchResult").addEventListener("input",renderResult);
+  $("#exportBtn").addEventListener("click",exportCSV);
+
+  $("#maskFileBtn").addEventListener("click",maskFile);
+  $("#oneClickBtn").addEventListener("click",oneClick);
+  $("#downloadMaskedBtn").addEventListener("click",exportMaskedFile);
+  $("#exportChangesBtn").addEventListener("click",exportChangesCSV);
+  $("#copyMaskedBtn").addEventListener("click",copyMaskedText);
+
+  // 测试台
+  $("#testRuleSelect").addEventListener("change",e=>{
+    const rule=draft.masks.find(r=>r.id===e.target.value);
+    if(rule&&rule.sample){ $("#testRuleText").value=rule.sample; renderAddrGroups(rule.sample,rule); }
+  });
+  $("#testRuleBtn").addEventListener("click",runRuleTest);
+  $("#addrSampleBtn").addEventListener("click",()=>{
+    $("#testRuleText").value=ADDR_SAMPLE;
+    $("#maskInput").value=ADDR_SAMPLE;
+    const rule=draft.masks.find(r=>r.id===$("#testRuleSelect").value);
+    if(rule) renderAddrGroups(ADDR_SAMPLE,rule);
+    toast("3 条地址样例已填入测试框");
+  });
+  $("#sampleBtn").addEventListener("click",()=>{
+    $("#maskInput").value="系统日志 2026-12-03\n访问来源：192.168.1.100，接口：https://api.example.com:8443/data?token=abc123xyz\n客户联系：13800138000，邮箱：zhangsan@example.com\n身份证：110101199003078888\n地址：青海省西宁市城东区互助路马家大院29号";
+    toast("示例文本已填入");
+  });
+  $("#maskTestBtn").addEventListener("click",()=>{
+    const text=$("#maskInput").value;
+    if(!text.trim()){ toast("请输入待脱敏的文本","err"); return; }
+    if(!active.masks.some(m=>m.enabled)){ toast("没有已启用且已保存的脱敏规则","err"); return; }
+    const r=applyMasks(text,active.masks);
+    $("#maskOutput").textContent=r.result;
+    $("#appliedRules").innerHTML=r.applied.map(n=>`<span class="tag">${esc(n)}</span>`).join("")||`<span style="font-size:12px;color:var(--muted)">未命中任何脱敏规则</span>`;
+    toast(`脱敏完成，替换 ${r.count} 处，白名单跳过 ${r.skipped.length} 处`,"ok");
+  });
+}
+function initPresets(){
+  const p=$("#patternPreset"), m=$("#maskPreset");
+  PATTERN_PRESETS.forEach((v,i)=>{const o=document.createElement("option");o.value=i;o.textContent=v.name;p.appendChild(o);});
+  MASK_PRESETS.forEach((v,i)=>{const o=document.createElement("option");o.value=i;o.textContent=v.name;m.appendChild(o);});
+}
+document.addEventListener("DOMContentLoaded",init);
+})();
+</script>
+</body>
+</html>

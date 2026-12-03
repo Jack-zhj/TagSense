@@ -1,0 +1,23 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# PyInstaller 中间产物与输出（exe 由 build.py 本地生成，不入库）
+build/
+dist/
+*.spec
+
+# 误运行图标生成脚本时的产物（固定图标在 assets/app.ico，须入库）
+/app.ico
+app_icon_check.png
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# WorkBuddy 工作区数据
+.workbuddy/
